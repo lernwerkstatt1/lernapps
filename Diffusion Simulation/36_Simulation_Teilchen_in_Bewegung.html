@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teilchen in Bewegung</title>
+<meta name="claude:search" content="Interaktive Simulation im Teilchenmodell für den Biologieunterricht: Brownsche Molekularbewegung eines großen Teilchens zwischen Wassermolekülen und Diffusion von Farbstoffteilchen in einem Gefäß. Regler für Temperatur, Teilchenzahl, Teilchengröße, Zähigkeit, Gefäßlänge und eine Trennwand mit Poren; Zähler für Übertritte, Stoppuhr und Verlaufsdiagramm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1720);--ink:light-dark(#10212b,#e5eef3);--mute:light-dark(#566874,#9fb3c0);
+--line:light-dark(#d5e1e8,#23394a);--panel:light-dark(#f3f8fb,#0f2230);
+--water:light-dark(#d8ebf7,#12324a);--mol:light-dark(#7ea4c4,#5c8db4);
+--dye:light-dark(#b0432a,#ef8a63);--dyeSoft:light-dark(#e7b7a8,#8a4a37);
+--wall:light-dark(#2a3238,#cfd9df);--track:light-dark(#d99a00,#ffd04a);--pollen:light-dark(#c98a1b,#e8b04a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{padding-top:22px;padding-bottom:6px;display:flex;flex-wrap:wrap;align-items:end;gap:10px 28px;max-width:1340px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.lead{margin:4px 0 0;color:var(--mute);max-width:56ch}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav button,.btn,.seg label{font:inherit;font-weight:600;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,.seg input:focus-visible+span{outline:3px solid var(--track);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;max-width:1340px;margin:0 auto;padding-top:14px;padding-bottom:20px}
+@media(max-width:920px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative}
+canvas#sim{display:block;width:100%;border-radius:10px;background:var(--water);touch-action:manipulation}
+.under{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{color:var(--mute);margin:10px 0 0;max-width:70ch}
+aside{background:var(--panel);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:14px;align-self:start}
+.grp{display:flex;flex-direction:column;gap:4px}
+.grp b{font-weight:600}
+.grp .val{color:var(--dye);font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--dye);margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{padding:0;border:none;min-height:0;background:none}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--dye)}
+.stats{margin-top:14px;border-top:1.5px solid var(--line);padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px 26px;align-items:start}
+.stats>.col{display:flex;flex-direction:column;gap:8px}
+@media(max-width:640px){.stats{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.2em;gap:8px;align-items:center}
+.track{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--dye);width:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.pair{display:flex;gap:18px;flex-wrap:wrap}
+canvas#chart{width:100%;height:120px;display:block}
+footer{max-width:1340px;margin:0 auto;padding-bottom:26px;color:var(--mute);font-size:14px}
+[hidden]{display:none!important}
+#pal{display:none}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Teilchen in Bewegung</h1>
+    <p class="lead" id="lead">Ein großes Teilchen zwischen vielen kleinen Wassermolekülen.</p>
+  </div>
+  <nav role="tablist" aria-label="Ansicht">
+    <button role="tab" id="tab-brown" data-m="brown">Brownsche Bewegung</button>
+    <button role="tab" id="tab-diffusion" data-m="diffusion">Diffusion</button>
+  </nav>
+</header>
+
+<main class="band">
+  <section class="stage">
+    <canvas id="sim" aria-label="Simulation"></canvas>
+    <div class="under">
+      <button class="btn" id="play">Pause</button>
+      <button class="btn" id="reset">Neu starten</button>
+      <button class="btn" id="slow">Zeitlupe</button>
+      <button class="btn" id="clear">Spur löschen</button>
+    </div>
+    <p class="hint" id="hint"></p>
+    <div class="stats" id="stats" aria-live="off">
+      <div class="col">
+        <div class="row"><span>links</span><div class="track"><div class="fill" id="f-l"></div></div><span class="num" id="n-l">0</span></div>
+        <div class="row"><span>rechts</span><div class="track"><div class="fill" id="f-r"></div></div><span class="num" id="n-r">0</span></div>
+        <div class="pair">
+          <div><div>nach rechts</div><div class="big" id="x-r">0</div></div>
+          <div><div>nach links</div><div class="big" id="x-l">0</div></div>
+          <div><div>Zeit</div><div class="big" id="t">0 s</div></div>
+        </div>
+        <div><span id="watch-l">40 % rechts nach</span> <span class="big" id="watch">läuft …</span></div>
+      </div>
+      <canvas id="chart" aria-label="Anteil der Farbstoffteilchen links und rechts über die Zeit"></canvas>
+    </div>
+  </section>
+
+  <aside>
+    <div id="c-brown">
+      <div class="grp"><label for="b-temp"><b>Temperatur:</b> <span class="val" id="b-temp-v"></span></label>
+        <input type="range" id="b-temp" min="0" max="4" step="1" value="2"></div>
+      <div class="grp"><label for="b-size"><b>Großes Teilchen:</b> <span class="val" id="b-size-v"></span></label>
+        <input type="range" id="b-size" min="0" max="2" step="1" value="1"></div>
+      <label class="chk"><input type="checkbox" id="b-water" checked> Wassermoleküle zeigen</label>
+      <label class="chk"><input type="checkbox" id="b-trail" checked> Weg des Teilchens zeigen</label>
+      <label class="chk"><input type="checkbox" id="b-hits" checked> Stöße markieren</label>
+    </div>
+
+    <div id="c-diffusion" hidden>
+      <div class="grp"><b>Trennwand in der Mitte</b>
+        <div class="seg" role="radiogroup" aria-label="Trennwand">
+          <label><input type="radio" name="wall" id="w-none" value="none" checked><span>keine</span></label>
+          <label><input type="radio" name="wall" id="w-pore" value="pore"><span>mit Poren</span></label>
+          <label><input type="radio" name="wall" id="w-closed" value="closed"><span>geschlossen</span></label>
+        </div></div>
+      <div class="grp"><label for="d-temp"><b>Temperatur:</b> <span class="val" id="d-temp-v"></span></label>
+        <input type="range" id="d-temp" min="0" max="4" step="1" value="2"></div>
+      <div class="grp"><label for="d-n"><b>Farbstoffteilchen:</b> <span class="val" id="d-n-v"></span></label>
+        <input type="range" id="d-n" min="20" max="200" step="10" value="80"></div>
+      <div class="grp"><label for="d-size"><b>Teilchengröße:</b> <span class="val" id="d-size-v"></span></label>
+        <input type="range" id="d-size" min="0" max="2" step="1" value="0"></div>
+      <div class="grp"><label for="d-visc"><b>Zähigkeit:</b> <span class="val" id="d-visc-v"></span></label>
+        <input type="range" id="d-visc" min="0" max="3" step="1" value="0"></div>
+      <div class="grp"><label for="d-len"><b>Gefäßlänge:</b> <span class="val" id="d-len-v"></span></label>
+        <input type="range" id="d-len" min="0" max="2" step="1" value="1"></div>
+      <label class="chk"><input type="checkbox" id="d-water" checked> Wassermoleküle zeigen</label>
+      <label class="chk"><input type="checkbox" id="d-track" checked> Ein Teilchen verfolgen</label>
+      <label class="chk"><input type="checkbox" id="d-arrows"> Geschwindigkeitspfeile</label>
+    </div>
+  </aside>
+</main>
+
+<footer class="band">
+  <p>Modell, nicht maßstabsgetreu: Die Teilchen sind viel größer und liegen viel lockerer als in echtem Wasser. Die Wirkung von Temperatur und Zähigkeit ist zur Veranschaulichung verstärkt. Die Zeit ist Simulationszeit.</p>
+</footer>
+
+<div id="pal"><i data-k="water" style="color:var(--water)"></i><i data-k="mol" style="color:var(--mol)"></i><i data-k="dye" style="color:var(--dye)"></i><i data-k="dyeSoft" style="color:var(--dyeSoft)"></i><i data-k="wall" style="color:var(--wall)"></i><i data-k="track" style="color:var(--track)"></i><i data-k="ink" style="color:var(--ink)"></i><i data-k="mute" style="color:var(--mute)"></i><i data-k="line" style="color:var(--line)"></i><i data-k="pollen" style="color:var(--pollen)"></i></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const cv = $('#sim'), g = cv.getContext('2d');
+const chart = $('#chart'), cg = chart.getContext('2d');
+
+const TEMP = [{n:'sehr kalt',k:.3},{n:'kalt',k:.6},{n:'mittel',k:1},{n:'warm',k:1.7},{n:'heiß',k:2.8}];
+const SIZE = [{n:'klein',r:3,m:2},{n:'mittel',r:4.5,m:5},{n:'groß',r:7,m:14}];
+const BIG = [{n:'klein',r:10,m:20},{n:'mittel',r:16,m:50},{n:'groß',r:24,m:120}];
+const VISC = [{n:'wie Wasser',g:.4},{n:'etwas zäh',g:4},{n:'zäh',g:10},{n:'wie Honig',g:24}];
+const LEN = [{n:'kurz',w:420},{n:'mittel',w:600},{n:'lang',w:900}];
+const H = 300, RW = 2.5, KB = 22000, CELL = 16, TH = 6, GBIG = 5;
+
+const ui = {
+  mode: 'brown', run: !matchMedia('(prefers-reduced-motion: reduce)').matches, slow: false,
+  bTemp: 2, bSize: 1, bWater: true, bTrail: true, bHits: true,
+  dTemp: 2, n: 80, dSize: 0, visc: 0, len: 1, wall: 'none', dWater: true, track: true, arrows: false
+};
+
+let W = 600, N = 0, X, Y, VX, VY, R, M, K, S;
+let trailT = 0, walls = [], trail = [], hits = [], hist = [], t = 0, tOpen = 0, watchT = null, xr = 0, xl = 0, histT = 0, big = -1;
+let pal = {};
+
+function readPal(){ for (const i of document.querySelectorAll('#pal i')) pal[i.dataset.k] = getComputedStyle(i).color; }
+readPal();
+new MutationObserver(readPal).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readPal);
+
+function gauss(){ let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+const kT = () => KB * TEMP[ui.mode === 'brown' ? ui.bTemp : ui.dTemp].k;
+const gam = () => ui.mode === 'brown' ? .4 : VISC[ui.visc].g;
+
+function buildWalls(){
+  walls = [];
+  if (ui.mode !== 'diffusion' || ui.wall === 'none') return;
+  const x0 = W/2 - TH/2, x1 = W/2 + TH/2;
+  if (ui.wall === 'closed') { walls.push([x0, x1, 0, H]); return; }
+  const gap = 13, step = 34; let y = 0;
+  while (y < H) { const y1 = Math.min(H, y + step - gap); walls.push([x0, x1, y, y1]); y += step; }
+}
+
+function setup(){
+  W = ui.mode === 'brown' ? 600 : LEN[ui.len].w;
+  buildWalls();
+  const pts = [];
+  // gelöste Teilchen (Farbstoff) oder großes Teilchen
+  if (ui.mode === 'diffusion') {
+    const sz = SIZE[ui.dSize], need = ui.n * (2*sz.r + 3) ** 2 / H;
+    const wReg = Math.min(W/2 - TH - 4, Math.max(W * .25, need));
+    const sp = Math.sqrt(wReg * H / ui.n);
+    const cols = Math.max(1, Math.floor(wReg / sp)), rows = Math.ceil(ui.n / cols);
+    for (let i = 0; i < ui.n; i++) {
+      const c = i % cols, r = Math.floor(i / cols);
+      pts.push({x: 6 + sz.r + (c + .5) * (wReg - sz.r) / cols + (Math.random()-.5)*2,
+                y: (r + .5) * H / rows + (Math.random()-.5)*2, r: sz.r, m: sz.m, k: 1});
+    }
+  } else {
+    const b = BIG[ui.bSize]; pts.push({x: W/2, y: H/2, r: b.r, m: b.m, k: 2});
+  }
+  // Wassermoleküle auf einem verwackelten Gitter
+  const nW = Math.round((ui.mode === "brown" ? 700 : 300) * W * H / (600 * 300));
+  const sp = Math.sqrt(W * H / nW), cols = Math.floor(W / sp), rows = Math.floor(H / sp);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (c + .5) * W / cols + (Math.random()-.5) * 2, y = (r + .5) * H / rows + (Math.random()-.5) * 2;
+    let ok = true;
+    for (const p of pts) if (p.k && (p.x-x)**2 + (p.y-y)**2 < (p.r + RW + 1.5)**2) { ok = false; break; }
+    if (ok && walls.length && Math.abs(x - W/2) < TH/2 + RW + 1) ok = false;
+    if (ok) pts.push({x, y, r: RW, m: 1, k: 0});
+  }
+  N = pts.length;
+  X = new Float64Array(N); Y = new Float64Array(N); VX = new Float64Array(N); VY = new Float64Array(N);
+  R = new Float64Array(N); M = new Float64Array(N); K = new Uint8Array(N); S = new Uint8Array(N);
+  const T = kT();
+  pts.forEach((p, i) => { X[i] = p.x; Y[i] = p.y; R[i] = p.r; M[i] = p.m; K[i] = p.k;
+    const s = Math.sqrt(T / p.m); VX[i] = gauss()*s; VY[i] = gauss()*s; S[i] = p.x < W/2 ? 0 : 1; });
+  big = ui.mode === 'brown' ? 0 : -1;
+  trail = []; trailT = 0; hits = []; hist = []; t = 0; tOpen = 0; watchT = null; xr = 0; xl = 0; histT = 0;
+  sizeCanvas(); stats(); draw();
+}
+
+function collide(i, j){
+  const dx = X[j]-X[i], dy = Y[j]-Y[i], Rs = R[i]+R[j], d2 = dx*dx + dy*dy;
+  if (d2 >= Rs*Rs || d2 === 0) return;
+  const d = Math.sqrt(d2), nx = dx/d, ny = dy/d, mi = M[i], mj = M[j], inv = 1/(mi+mj), ov = Rs - d;
+  X[i] -= nx*ov*mj*inv; Y[i] -= ny*ov*mj*inv; X[j] += nx*ov*mi*inv; Y[j] += ny*ov*mi*inv;
+  const rv = (VX[j]-VX[i])*nx + (VY[j]-VY[i])*ny;
+  if (rv >= 0) return;
+  const f = 2*rv*inv;
+  VX[i] += f*mj*nx; VY[i] += f*mj*ny; VX[j] -= f*mi*nx; VY[j] -= f*mi*ny;
+  if (i === big && ui.bHits && hits.length < 160) hits.push({x: X[i]+nx*R[i], y: Y[i]+ny*R[i], a: 1});
+}
+
+let head = new Int32Array(1), next = new Int32Array(1);
+function step(dt){
+  const T = kT(), gm = gam();
+  for (let i = 0; i < N; i++) {
+    const gi = i === big ? GBIG : gm, s = Math.sqrt(2*gi*T*dt/M[i]), f = 1 - gi*dt;
+    VX[i] = VX[i]*f + s*gauss(); VY[i] = VY[i]*f + s*gauss();
+    X[i] += VX[i]*dt; Y[i] += VY[i]*dt;
+    const r = R[i];
+    if (X[i] < r) { X[i] = r; VX[i] = Math.abs(VX[i]); } else if (X[i] > W-r) { X[i] = W-r; VX[i] = -Math.abs(VX[i]); }
+    if (Y[i] < r) { Y[i] = r; VY[i] = Math.abs(VY[i]); } else if (Y[i] > H-r) { Y[i] = H-r; VY[i] = -Math.abs(VY[i]); }
+    for (const w of walls) {
+      const px = Math.min(Math.max(X[i], w[0]), w[1]), py = Math.min(Math.max(Y[i], w[2]), w[3]);
+      const dx = X[i]-px, dy = Y[i]-py, d2 = dx*dx + dy*dy;
+      if (d2 >= r*r) continue;
+      if (d2 === 0) { const left = X[i] < W/2; X[i] = left ? w[0]-r : w[1]+r; VX[i] = left ? -Math.abs(VX[i]) : Math.abs(VX[i]); continue; }
+      const d = Math.sqrt(d2), nx = dx/d, ny = dy/d;
+      X[i] += nx*(r-d); Y[i] += ny*(r-d);
+      const vn = VX[i]*nx + VY[i]*ny; if (vn < 0) { VX[i] -= 2*vn*nx; VY[i] -= 2*vn*ny; }
+    }
+  }
+  const cols = Math.ceil(W/CELL), rows = Math.ceil(H/CELL), nc = cols*rows;
+  if (head.length < nc) head = new Int32Array(nc);
+  if (next.length < N) next = new Int32Array(N);
+  head.fill(-1, 0, nc);
+  for (let i = 0; i < N; i++) {
+    if (i === big) continue;
+    const c = Math.min(cols-1, Math.max(0, X[i]/CELL|0)) + cols*Math.min(rows-1, Math.max(0, Y[i]/CELL|0));
+    next[i] = head[c]; head[c] = i;
+  }
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+    for (let i = head[cx + cols*cy]; i !== -1; i = next[i]) {
+      for (let j = next[i]; j !== -1; j = next[j]) collide(i, j);
+      const nb = [[1,0],[-1,1],[0,1],[1,1]];
+      for (const [ox, oy] of nb) {
+        const ex = cx+ox, ey = cy+oy; if (ex < 0 || ex >= cols || ey >= rows) continue;
+        for (let j = head[ex + cols*ey]; j !== -1; j = next[j]) collide(i, j);
+      }
+    }
+  }
+  if (big >= 0) for (let j = 1; j < N; j++) collide(big, j);
+  if (ui.mode === 'diffusion') for (let i = 0; i < N; i++) if (K[i] === 1) {
+    const s = X[i] < W/2 ? 0 : 1;
+    if (s !== S[i]) { if (s) xr++; else xl++; S[i] = s; }
+  }
+  t += dt;
+}
+
+function counts(){ let l = 0, r = 0; for (let i = 0; i < N; i++) if (K[i] === 1) S[i] ? r++ : l++; return [l, r]; }
+
+function stats(){
+  if (ui.mode !== 'diffusion') return;
+  const [l, r] = counts(), n = l + r || 1;
+  $('#n-l').textContent = l; $('#n-r').textContent = r;
+  $('#f-l').style.width = (100*l/n) + '%'; $('#f-r').style.width = (100*r/n) + '%';
+  $('#x-r').textContent = xr; $('#x-l').textContent = xl;
+  $('#t').textContent = Math.round(t) + ' s';
+  if (watchT === null && r / n >= .4) watchT = t - tOpen;
+  $('#watch').textContent = watchT === null ? (ui.wall === 'closed' ? '–' : 'läuft …') : watchT.toFixed(1).replace('.', ',') + ' s';
+}
+
+function sizeCanvas(){
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 600, h = w * H / W;
+  cv.style.height = h + 'px'; cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  const cw = chart.clientWidth || 300; chart.width = Math.round(cw*dpr); chart.height = Math.round(120*dpr);
+}
+const ro = new ResizeObserver(() => { sizeCanvas(); draw(); });
+ro.observe(cv);
+
+function arrow(x, y, vx, vy, sc){
+  const ex = x + vx*sc, ey = y + vy*sc, a = Math.atan2(vy, vx), h = 4;
+  g.moveTo(x, y); g.lineTo(ex, ey);
+  g.moveTo(ex, ey); g.lineTo(ex - Math.cos(a-.5)*h, ey - Math.sin(a-.5)*h);
+  g.moveTo(ex, ey); g.lineTo(ex - Math.cos(a+.5)*h, ey - Math.sin(a+.5)*h);
+}
+
+function draw(){
+  const s = cv.width / W;
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = pal.water; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(s, 0, 0, s, 0, 0);
+  const showW = ui.mode === 'brown' ? ui.bWater : ui.dWater;
+  if (showW) {
+    g.fillStyle = pal.mol; g.beginPath();
+    for (let i = 0; i < N; i++) if (K[i] === 0) { g.moveTo(X[i]+R[i], Y[i]); g.arc(X[i], Y[i], R[i], 0, 6.2832); }
+    g.fill();
+  }
+  g.fillStyle = pal.wall;
+  for (const w of walls) g.fillRect(w[0], w[2], w[1]-w[0], w[3]-w[2]);
+  if (ui.mode === 'diffusion') {
+    g.fillStyle = pal.dye; g.beginPath();
+    for (let i = 0; i < N; i++) if (K[i] === 1) { g.moveTo(X[i]+R[i], Y[i]); g.arc(X[i], Y[i], R[i], 0, 6.2832); }
+    g.fill();
+    if (ui.arrows) {
+      g.strokeStyle = pal.ink; g.lineWidth = 1.2; g.beginPath();
+      for (let i = 0; i < N; i++) if (K[i] === 1) arrow(X[i], Y[i], VX[i], VY[i], .12);
+      g.stroke();
+    }
+    if (ui.track) drawTrail(1, 1.6);
+    g.strokeStyle = pal.wall; g.lineWidth = 1.2; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(W/2, 0); g.lineTo(W/2, H); if (!walls.length) g.stroke(); g.setLineDash([]);
+  } else {
+    if (ui.bTrail) drawTrail(0, 2.2);
+    for (const h of hits) { g.fillStyle = pal.track; g.globalAlpha = h.a; g.beginPath(); g.arc(h.x, h.y, 3.2, 0, 6.2832); g.fill(); }
+    g.globalAlpha = 1;
+    const r = R[0], gr = g.createRadialGradient(X[0]-r*.35, Y[0]-r*.35, r*.15, X[0], Y[0], r);
+    gr.addColorStop(0, '#f6dc8a'); gr.addColorStop(1, pal.pollen);
+    g.fillStyle = gr; g.beginPath(); g.arc(X[0], Y[0], r, 0, 6.2832); g.fill();
+    g.strokeStyle = 'rgba(90,55,10,.55)'; g.lineWidth = 1.2; g.stroke();
+  }
+  g.setTransform(1,0,0,1,0,0);
+  g.strokeStyle = pal.wall; g.lineWidth = 3; g.strokeRect(1.5, 1.5, cv.width-3, cv.height-3);
+}
+
+function drawTrail(idx, lw){
+  if (trail.length > 1) {
+    g.strokeStyle = pal.track; g.lineWidth = lw; g.lineJoin = 'round'; g.beginPath();
+    g.moveTo(trail[0][0], trail[0][1]); for (const p of trail) g.lineTo(p[0], p[1]); g.stroke();
+  }
+  if (ui.mode === 'diffusion') {
+    g.strokeStyle = pal.track; g.lineWidth = 2.4; g.beginPath(); g.arc(X[idx], Y[idx], R[idx] + 3, 0, 6.2832); g.stroke();
+  }
+}
+
+function drawChart(){
+  const dpr = window.devicePixelRatio || 1, w = chart.width, h = chart.height;
+  cg.setTransform(1,0,0,1,0,0); cg.clearRect(0, 0, w, h); cg.setTransform(dpr,0,0,dpr,0,0);
+  const cw = w/dpr, chh = h/dpr, top = 8, bot = chh - 18, lft = 30, rgt = cw - 46, span = 60;
+  const y = p => bot - (bot-top)*p, x = tt => lft + (rgt-lft) * Math.max(0, (tt - Math.max(0, t - span))) / span;
+  cg.font = '12px "Schibsted Grotesk", system-ui, sans-serif'; cg.fillStyle = pal.mute; cg.strokeStyle = pal.line; cg.lineWidth = 1;
+  cg.beginPath(); cg.moveTo(lft, top); cg.lineTo(lft, bot); cg.lineTo(rgt, bot); cg.stroke();
+  cg.fillText('100 %', 0, top + 4); cg.fillText('0 %', 8, bot + 4);
+  cg.setLineDash([4, 4]); cg.beginPath(); cg.moveTo(lft, y(.5)); cg.lineTo(rgt, y(.5)); cg.stroke(); cg.setLineDash([]);
+  cg.fillText('50 %', 2, y(.5) + 4);
+  cg.fillText('letzte 60 s', lft, chh - 3);
+  const pts = hist.filter(p => p[0] >= t - span);
+  if (pts.length > 1) {
+    for (const [k, col, lab] of [[1, pal.dyeSoft, 'links'], [2, pal.dye, 'rechts']]) {
+      cg.strokeStyle = col; cg.lineWidth = 2.4; cg.beginPath();
+      pts.forEach((p, i) => i ? cg.lineTo(x(p[0]), y(p[k])) : cg.moveTo(x(p[0]), y(p[k]))); cg.stroke();
+      const last = pts[pts.length-1]; cg.fillStyle = col; cg.fillText(lab, rgt + 5, y(last[k]) + 4);
+    }
+  }
+}
+
+let last = performance.now();
+function loop(now){
+  const real = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+  if (ui.run && real > 0) {
+    const vmax = 3 * Math.sqrt(2 * kT());
+    let sim = real * (ui.slow ? .2 : 1), sub = Math.ceil(sim * vmax / 1.2);
+    if (sub > 24) { sim *= 24 / sub; sub = 24; }
+    sub = Math.max(1, sub);
+    for (let k = 0; k < sub; k++) step(sim / sub);
+    const ti = ui.mode === 'brown' ? 0 : 1, gap = ui.mode === 'brown' ? .12 : .04;
+    if ((ui.mode === 'brown' || ui.track) && t - trailT >= gap) {
+      trailT = t; trail.push([X[ti], Y[ti]]); if (trail.length > (ui.mode === 'brown' ? 900 : 600)) trail.shift();
+    }
+    for (const h of hits) h.a -= real * 2.5; hits = hits.filter(h => h.a > 0);
+    if (ui.mode === 'diffusion' && t - histT >= .25) {
+      const [l, r] = counts(), n = l + r || 1; hist.push([t, l/n, r/n]); histT = t;
+      if (hist.length > 400) hist.shift();
+    }
+  }
+  draw(); if (ui.mode === 'diffusion') { stats(); drawChart(); }
+  requestAnimationFrame(loop);
+}
+
+// Bedienung
+const LEADS = {
+  brown: 'Ein großes Teilchen zwischen vielen kleinen Wassermolekülen.',
+  diffusion: 'Farbstoffteilchen breiten sich im Wasser aus, ohne dass jemand umrührt.'
+};
+const HINTS = {
+  brown: 'Beobachte das große Teilchen. Blende dann die Wassermoleküle aus: So ähnlich sah Robert Brown 1827 die Bewegung im Mikroskop.',
+  diffusion: 'Zähle mit, wie viele Farbstoffteilchen nach rechts und wie viele nach links wechseln. Ändere immer nur eine Einstellung und vergleiche die Zeit der Stoppuhr.'
+};
+function setMode(m){
+  ui.mode = m;
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.m === m);
+  $('#c-brown').hidden = m !== 'brown'; $('#c-diffusion').hidden = m !== 'diffusion'; $('#stats').hidden = m !== 'diffusion';
+  $('#lead').textContent = LEADS[m]; $('#hint').textContent = HINTS[m];
+  $('#clear').hidden = m !== 'brown';
+  if (location.hash !== '#' + m) history.replaceState(null, '', '#' + m);
+  setup();
+}
+const labels = () => {
+  $('#b-temp-v').textContent = TEMP[ui.bTemp].n; $('#b-size-v').textContent = BIG[ui.bSize].n;
+  $('#d-temp-v').textContent = TEMP[ui.dTemp].n; $('#d-n-v').textContent = ui.n;
+  $('#d-size-v').textContent = SIZE[ui.dSize].n; $('#d-visc-v').textContent = VISC[ui.visc].n;
+  $('#d-len-v').textContent = LEN[ui.len].n;
+};
+const bind = (id, key, again) => $(id).addEventListener('input', e => { ui[key] = +e.target.value; labels(); if (again) setup(); });
+bind('#b-temp', 'bTemp'); bind('#b-size', 'bSize', true); bind('#d-temp', 'dTemp'); bind('#d-n', 'n', true);
+bind('#d-size', 'dSize', true); bind('#d-visc', 'visc'); bind('#d-len', 'len', true);
+const tog = (id, key) => $(id).addEventListener('change', e => { ui[key] = e.target.checked; if (key === 'track' || key === 'bTrail') trail = []; draw(); });
+tog('#b-water', 'bWater'); tog('#b-trail', 'bTrail'); tog('#b-hits', 'bHits');
+tog('#d-water', 'dWater'); tog('#d-track', 'track'); tog('#d-arrows', 'arrows');
+for (const r of document.querySelectorAll('input[name=wall]')) r.addEventListener('change', e => {
+  const was = ui.wall; ui.wall = e.target.value; buildWalls();
+  if (was === 'closed' && ui.wall !== 'closed') { tOpen = t; watchT = null; }
+  // Teilchen, die nun in der Wand stecken, zur Seite schieben
+  for (let i = 0; i < N; i++) for (const w of walls) if (X[i] > w[0] - R[i] && X[i] < w[1] + R[i] && Y[i] > w[2] && Y[i] < w[3]) X[i] = X[i] < W/2 ? w[0] - R[i] : w[1] + R[i];
+});
+for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => setMode(b.dataset.m));
+$('#play').addEventListener('click', () => { ui.run = !ui.run; $('#play').textContent = ui.run ? 'Pause' : 'Weiter'; });
+$('#reset').addEventListener('click', setup);
+$('#slow').addEventListener('click', () => { ui.slow = !ui.slow; $('#slow').classList.toggle('on', ui.slow); });
+$('#clear').addEventListener('click', () => { trail = []; });
+addEventListener('hashchange', () => { const m = location.hash.slice(1); if ((m === 'brown' || m === 'diffusion') && m !== ui.mode) setMode(m); });
+
+$('#play').textContent = ui.run ? 'Pause' : 'Weiter';
+labels();
+setMode(location.hash === '#diffusion' ? 'diffusion' : 'brown');
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
