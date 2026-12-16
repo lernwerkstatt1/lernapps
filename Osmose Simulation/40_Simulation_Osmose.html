@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Osmose</title>
+<meta name="claude:search" content="Interaktive Simulation zur Osmose im Teilchenmodell für den Biologieunterricht: Modellversuch mit beweglicher, selektiv permeabler Membran zwischen Zuckerlösung und Wasser (Zähler für Wasserübertritte, Volumen, Gegendruck) und eine Zelle in hypo-, iso- oder hypertonischer Salzlösung, wahlweise mit Zellwand.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1720);--ink:light-dark(#10212b,#e5eef3);--mute:light-dark(#566874,#9fb3c0);
+--line:light-dark(#d5e1e8,#23394a);--panel:light-dark(#f3f8fb,#0f2230);
+--water:light-dark(#d8ebf7,#12324a);--mol:light-dark(#7ea4c4,#5c8db4);
+--dye:light-dark(#b0432a,#ef8a63);--dyeSoft:light-dark(#e7b7a8,#8a4a37);
+--wall:light-dark(#2a3238,#cfd9df);--na:light-dark(#6b4aa8,#b79cf0);--cl:light-dark(#2f8a5a,#79d3a2);--cwall:light-dark(#7fa65a,#8fbf68);--track:light-dark(#d99a00,#ffd04a);--pollen:light-dark(#c98a1b,#e8b04a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{padding-top:22px;padding-bottom:6px;display:flex;flex-wrap:wrap;align-items:end;gap:10px 28px;max-width:1340px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.lead{margin:4px 0 0;color:var(--mute);max-width:56ch}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav button,.btn,.seg label{font:inherit;font-weight:600;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,.seg input:focus-visible+span{outline:3px solid var(--track);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;max-width:1340px;margin:0 auto;padding-top:14px;padding-bottom:20px}
+@media(max-width:920px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative}
+canvas#sim{display:block;width:100%;border-radius:10px;background:var(--water);touch-action:manipulation}
+.under{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{color:var(--mute);margin:10px 0 0;max-width:70ch}
+aside{background:var(--panel);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:14px;align-self:start}
+.grp{display:flex;flex-direction:column;gap:4px}
+.grp b{font-weight:600}
+.grp .val{color:var(--dye);font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--dye);margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{padding:0;border:none;min-height:0;background:none}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--dye)}
+.stats{margin-top:14px;border-top:1.5px solid var(--line);padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px 26px;align-items:start}
+.stats>.col{display:flex;flex-direction:column;gap:8px}
+@media(max-width:640px){.stats{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.2em;gap:8px;align-items:center}
+.track{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--dye);width:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.pair{display:flex;gap:18px;flex-wrap:wrap}
+canvas#chart{width:100%;height:120px;display:block}
+footer{max-width:1340px;margin:0 auto;padding-bottom:26px;color:var(--mute);font-size:14px}
+[hidden]{display:none!important}
+#pal{display:none}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);font-size:14px;margin-top:8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.row{grid-template-columns:5.6em minmax(0,1fr) 3.2em}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Osmose</h1>
+    <p class="lead" id="lead"></p>
+  </div>
+  <nav role="tablist" aria-label="Ansicht">
+    <button role="tab" id="tab-modell" data-m="modell">Modellversuch</button>
+    <button role="tab" id="tab-zelle" data-m="zelle">Zelle in Lösung</button>
+  </nav>
+</header>
+
+<main class="band">
+  <section class="stage">
+    <canvas id="sim" aria-label="Simulation"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="under">
+      <button class="btn" id="play">Pause</button>
+      <button class="btn" id="reset">Neu starten</button>
+      <button class="btn" id="slow">Zeitlupe</button>
+    </div>
+    <p class="hint" id="hint"></p>
+    <div class="stats" id="stats" aria-live="off">
+      <div class="col">
+        <div><b>Gelöste Teilchen je Fläche</b></div>
+        <div class="row"><span id="c-a-l">links</span><div class="track"><div class="fill" id="f-a"></div></div><span class="num" id="n-a">0</span></div>
+        <div class="row"><span id="c-b-l">rechts</span><div class="track"><div class="fill" id="f-b"></div></div><span class="num" id="n-b">0</span></div>
+        <div class="pair">
+          <div><div id="x-a-l">Wasser nach links</div><div class="big" id="x-a">0</div></div>
+          <div><div id="x-b-l">Wasser nach rechts</div><div class="big" id="x-b">0</div></div>
+        </div>
+        <div class="pair">
+          <div><div id="vol-l">Volumen links</div><div class="big" id="vol">100 %</div></div>
+          <div><div>Zeit</div><div class="big" id="t">0 s</div></div>
+        </div>
+      </div>
+      <canvas id="chart" aria-label="Volumen über die Zeit"></canvas>
+    </div>
+  </section>
+
+  <aside>
+    <div id="c-modell">
+      <div class="grp"><label for="m-l"><b>Zuckerteilchen links:</b> <span class="val" id="m-l-v"></span></label>
+        <input type="range" id="m-l" min="0" max="120" step="10" value="60"></div>
+      <div class="grp"><label for="m-r"><b>Zuckerteilchen rechts:</b> <span class="val" id="m-r-v"></span></label>
+        <input type="range" id="m-r" min="0" max="120" step="10" value="0"></div>
+      <div class="grp"><label for="m-p"><b>Gegendruck (Wassersäule):</b> <span class="val" id="m-p-v"></span></label>
+        <input type="range" id="m-p" min="0" max="3" step="1" value="2"></div>
+      <label class="chk"><input type="checkbox" id="m-water" checked> Wassermoleküle zeigen</label>
+      <label class="chk"><input type="checkbox" id="m-flash" checked> Übertritte markieren</label>
+    </div>
+
+    <div id="c-zelle" hidden>
+      <div class="grp"><label for="z-out"><b>Salzteilchen außen:</b> <span class="val" id="z-out-v"></span></label>
+        <input type="range" id="z-out" min="0" max="360" step="8" value="176"></div>
+      <div class="seg" role="group" aria-label="Schnellwahl">
+        <button class="btn" id="z-water" type="button">Wasser zugeben</button>
+        <button class="btn" id="z-salt" type="button">Salz zugeben</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="z-wall"> Zellwand (Pflanzenzelle)</label>
+      <label class="chk"><input type="checkbox" id="z-water-show" checked> Wassermoleküle zeigen</label>
+      <label class="chk"><input type="checkbox" id="z-flash" checked> Übertritte markieren</label>
+    </div>
+  </aside>
+</main>
+
+<footer class="band">
+  <p>Modell, nicht maßstabsgetreu: Die Teilchen sind viel größer und liegen viel lockerer als in einer echten Lösung. Die Membran ist stark vereinfacht: Wasserteilchen passen durch die Poren, gelöste Teilchen nicht. Der Gegendruck steht für den Druck der Wassersäule im Modellversuch. Die Zeit ist Simulationszeit.</p>
+</footer>
+
+<div id="pal"><i data-k="water" style="color:var(--water)"></i><i data-k="mol" style="color:var(--mol)"></i><i data-k="dye" style="color:var(--dye)"></i><i data-k="dyeSoft" style="color:var(--dyeSoft)"></i><i data-k="wall" style="color:var(--wall)"></i><i data-k="track" style="color:var(--track)"></i><i data-k="ink" style="color:var(--ink)"></i><i data-k="mute" style="color:var(--mute)"></i><i data-k="line" style="color:var(--line)"></i><i data-k="na" style="color:var(--na)"></i><i data-k="cl" style="color:var(--cl)"></i><i data-k="cwall" style="color:var(--cwall)"></i></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const cv = $('#sim'), g = cv.getContext('2d');
+const chart = $('#chart'), cg = chart.getContext('2d');
+
+// Teilchenarten: 0 Wasser, 1 Zucker, 2 Na+, 3 Cl-, 4 gelöste Teilchen der Zelle
+const RW = 2.5, RS = 7, RI = 6, KT = 22000, GAM = .4, CELL = 16, TH = 6;
+const PRESS = [{n:'keiner',k:0},{n:'schwach',k:8},{n:'mittel',k:20},{n:'stark',k:50}];
+const TAU = 2.0;                       // Glättung der Kraft auf die Membran (s)
+const M_GAP = 13, M_STEP = 34;         // Poren der geraden Membran
+const C_GAP = 11, C_STEP = 21;         // Poren der Zellmembran
+const NIN = 36, R0 = 120, RWALL = 132, RBURST = 168;
+
+const ui = { mode: 'modell', run: !matchMedia('(prefers-reduced-motion: reduce)').matches, slow: false,
+  sl: 60, sr: 0, press: 2, mWater: true, mFlash: true, out: 176, wall: false, zWater: true, zFlash: true };
+
+let W = 700, H = 300, N = 0, CAP = 0, X, Y, VX, VY, R, M, K, S;
+let t = 0, xa = 0, xb = 0, hist = [], histT = 0, flashes = [];
+// Membran
+let xm = 350, xm0 = 350, vm = 0, fm = 0;          // Modellversuch: Lage, Geschwindigkeit, geglättete Kraft
+let cx = 320, cy = 200, rc = R0, vr = 0, fr = 0, burst = false;   // Zelle
+let pal = {};
+
+function readPal(){ for (const i of document.querySelectorAll('#pal i')) pal[i.dataset.k] = getComputedStyle(i).color; }
+readPal();
+new MutationObserver(readPal).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readPal);
+
+function gauss(){ let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); }
+
+function alloc(n){
+  CAP = n; X = new Float64Array(n); Y = new Float64Array(n); VX = new Float64Array(n); VY = new Float64Array(n);
+  R = new Float64Array(n); M = new Float64Array(n); K = new Uint8Array(n); S = new Uint8Array(n);
+}
+const RAD = k => k === 0 ? RW : k === 1 ? RS : RI;
+const MASS = k => k === 0 ? 1 : k === 1 ? 14 : 8;
+function put(i, x, y, k){
+  X[i] = x; Y[i] = y; K[i] = k; R[i] = RAD(k); M[i] = MASS(k);
+  const s = Math.sqrt(KT / M[i]); VX[i] = gauss()*s; VY[i] = gauss()*s; S[i] = side(i);
+}
+function side(i){ return ui.mode === 'modell' ? (X[i] < xm ? 0 : 1) : (Math.hypot(X[i]-cx, Y[i]-cy) < rc ? 0 : 1); }
+
+// Liegt ein Punkt frei (Abstand zu Membran, Rand und schon gesetzten Teilchen)?
+function free(x, y, r, pts){
+  if (x < r+1 || x > W-r-1 || y < r+1 || y > H-r-1) return false;
+  if (ui.mode === 'modell') { if (Math.abs(x - xm) < TH/2 + r + 1.5) return false; }
+  else if (!burst && Math.abs(Math.hypot(x-cx, y-cy) - rc) < TH/2 + r + 1.5) return false;
+  for (const p of pts) if ((p.x-x)**2 + (p.y-y)**2 < (p.r + r + 1.5)**2) return false;
+  return true;
+}
+function scatter(n, k, inside, pts){
+  const r = RAD(k); let tries = 0;
+  while (n > 0 && tries++ < 20000) {
+    let x, y;
+    if (ui.mode === 'modell') { x = inside ? r + Math.random()*(xm - 2*r) : xm + r + Math.random()*(W - xm - 2*r); y = r + Math.random()*(H - 2*r); }
+    else if (inside) { const a = Math.random()*6.2832, d = Math.sqrt(Math.random())*(rc - TH - r); x = cx + d*Math.cos(a); y = cy + d*Math.sin(a); }
+    else { x = r + Math.random()*(W-2*r); y = r + Math.random()*(H-2*r); if (Math.hypot(x-cx, y-cy) < rc + TH + r) continue; }
+    if (!free(x, y, r, pts)) continue;
+    pts.push({x, y, r, k}); n--;
+  }
+}
+
+function setup(){
+  const pts = [];
+  t = 0; xa = 0; xb = 0; hist = []; histT = 0; flashes = []; burst = false;
+  if (ui.mode === 'modell') {
+    W = 700; H = 300; xm = xm0 = W/2; vm = 0; fm = 0;
+    scatter(ui.sl, 1, true, pts); scatter(ui.sr, 1, false, pts);
+  } else {
+    W = 640; H = 400; cx = W/2; cy = H/2; rc = R0; vr = 0; fr = 0;
+    scatter(NIN, 4, true, pts);
+    const half = ui.out/2; scatter(half, 2, false, pts); scatter(half, 3, false, pts);
+  }
+  const nW = Math.round(300 * W * H / (600 * 300));
+  const sp = Math.sqrt(W * H / nW), cols = Math.floor(W / sp), rows = Math.floor(H / sp);
+  const solutes = pts.slice();
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (c + .5) * W / cols + (Math.random()-.5)*2, y = (r + .5) * H / rows + (Math.random()-.5)*2;
+    if (free(x, y, RW, solutes)) pts.push({x, y, r: RW, k: 0});
+  }
+  alloc(pts.length + 400); N = pts.length;
+  pts.forEach((p, i) => put(i, p.x, p.y, p.k));
+  sizeCanvas(); stats(); draw();
+}
+
+// Salzteilchen außen live hinzufügen oder entfernen
+function adjustSalt(){
+  if (ui.mode !== 'zelle') return;
+  let have = 0; for (let i = 0; i < N; i++) if (K[i] === 2 || K[i] === 3) have++;
+  let diff = ui.out - have;
+  while (diff > 0 && N < CAP) {
+    const k = diff % 2 ? 3 : 2; let ok = false;
+    for (let tries = 0; tries < 400 && !ok; tries++) {
+      const x = RI + Math.random()*(W-2*RI), y = RI + Math.random()*(H-2*RI);
+      if (!burst && Math.hypot(x-cx, y-cy) < rc + TH + RI + 2) continue;
+      let clash = false;
+      for (let j = 0; j < N && !clash; j++) if (K[j] && (X[j]-x)**2 + (Y[j]-y)**2 < (R[j]+RI+1)**2) clash = true;
+      if (!clash) { put(N, x, y, k); N++; ok = true; }
+    }
+    if (!ok) break; diff--;
+  }
+  while (diff < 0) {
+    let idx = -1, nNa = 0, nCl = 0;
+    for (let j = 0; j < N; j++) { if (K[j] === 2) nNa++; else if (K[j] === 3) nCl++; }
+    const kind = nNa >= nCl ? 2 : 3;
+    for (let j = N-1; j >= 0; j--) if (K[j] === kind && (burst || S[j] === 1)) { idx = j; break; }
+    if (idx < 0) break;
+    N--; if (idx !== N) { X[idx]=X[N]; Y[idx]=Y[N]; VX[idx]=VX[N]; VY[idx]=VY[N]; R[idx]=R[N]; M[idx]=M[N]; K[idx]=K[N]; S[idx]=S[N]; }
+    diff++;
+  }
+}
+
+function collide(i, j){
+  const dx = X[j]-X[i], dy = Y[j]-Y[i], Rs = R[i]+R[j], d2 = dx*dx + dy*dy;
+  if (d2 >= Rs*Rs || d2 === 0) return;
+  const d = Math.sqrt(d2), nx = dx/d, ny = dy/d, mi = M[i], mj = M[j], inv = 1/(mi+mj), ov = Rs - d;
+  X[i] -= nx*ov*mj*inv; Y[i] -= ny*ov*mj*inv; X[j] += nx*ov*mi*inv; Y[j] += ny*ov*mi*inv;
+  const rv = (VX[j]-VX[i])*nx + (VY[j]-VY[i])*ny;
+  if (rv >= 0) return;
+  const f = 2*rv*inv;
+  VX[i] += f*mj*nx; VY[i] += f*mj*ny; VX[j] -= f*mi*nx; VY[j] -= f*mi*ny;
+}
+
+// gerade Membran mit Poren: Stoß mit einem Wandstück; gibt Impuls in x-Richtung auf die Membran zurück
+function hitFlat(i){
+  const r = R[i]; let J = 0;
+  if (Math.abs(X[i] - xm) >= TH/2 + r) return 0;
+  const x0 = xm - TH/2, x1 = xm + TH/2;
+  for (let y = 0; y < H; y += M_STEP) {
+    const y0 = y, y1 = Math.min(H, y + M_STEP - M_GAP);
+    const px = Math.min(Math.max(X[i], x0), x1), py = Math.min(Math.max(Y[i], y0), y1);
+    const dx = X[i]-px, dy = Y[i]-py, d2 = dx*dx + dy*dy;
+    if (d2 >= r*r) continue;
+    let nx, ny, d;
+    if (d2 === 0) { const left = S[i] === 0; nx = left ? -1 : 1; ny = 0; X[i] = left ? x0 - r : x1 + r; }
+    else { d = Math.sqrt(d2); nx = dx/d; ny = dy/d; X[i] += nx*(r-d); Y[i] += ny*(r-d); }
+    const vn = (VX[i] - vm)*nx + VY[i]*ny;
+    if (vn < 0) { VX[i] -= 2*vn*nx; VY[i] -= 2*vn*ny; J += 2*M[i]*vn*nx; }
+  }
+  return J;
+}
+
+// Zellmembran (Kreis) mit Poren: gibt Impuls nach außen (radial) zurück
+function hitRing(i){
+  const dx = X[i]-cx, dy = Y[i]-cy, d = Math.hypot(dx, dy), r = R[i];
+  if (Math.abs(d - rc) >= TH/2 + r || d === 0) return 0;
+  const np = Math.max(12, Math.round(6.2832*rc / C_STEP)), da = 6.2832/np;
+  let a = Math.atan2(dy, dx); if (a < 0) a += 6.2832;
+  const off = Math.abs(((a / da) % 1) - .5) * da * rc;   // Abstand zur Porenmitte entlang der Membran
+  if (off <= C_GAP/2 - r) return 0;                       // passt durch die Pore
+  const ex = dx/d, ey = dy/d, out = S[i] === 1 ? 1 : -1;
+  const nx = ex*out, ny = ey*out, target = rc + out*(TH/2 + r);
+  X[i] = cx + ex*target; Y[i] = cy + ey*target;
+  const vn = VX[i]*nx + VY[i]*ny - vr*out;
+  if (vn < 0) { VX[i] -= 2*vn*nx; VY[i] -= 2*vn*ny; return 2*M[i]*vn*out * rc / target; }   // auf die Mittellinie der Membran bezogen
+  return 0;
+}
+
+let head = new Int32Array(1), next = new Int32Array(1);
+function step(dt){
+  const s = Math.sqrt(2*GAM*KT*dt), f = 1 - GAM*dt;
+  const ring = ui.mode === 'zelle' && !burst;
+  let J = 0;
+  for (let i = 0; i < N; i++) {
+    const sm = s / Math.sqrt(M[i]);
+    VX[i] = VX[i]*f + sm*gauss(); VY[i] = VY[i]*f + sm*gauss();
+    X[i] += VX[i]*dt; Y[i] += VY[i]*dt;
+    const r = R[i];
+    if (X[i] < r) { X[i] = r; VX[i] = Math.abs(VX[i]); } else if (X[i] > W-r) { X[i] = W-r; VX[i] = -Math.abs(VX[i]); }
+    if (Y[i] < r) { Y[i] = r; VY[i] = Math.abs(VY[i]); } else if (Y[i] > H-r) { Y[i] = H-r; VY[i] = -Math.abs(VY[i]); }
+    if (ui.mode === 'modell') J += hitFlat(i); else if (ring) J += hitRing(i);
+  }
+  const cols = Math.ceil(W/CELL), rows = Math.ceil(H/CELL), nc = cols*rows;
+  if (head.length < nc) head = new Int32Array(nc);
+  if (next.length < N) next = new Int32Array(CAP);
+  head.fill(-1, 0, nc);
+  for (let i = 0; i < N; i++) {
+    const c = Math.min(cols-1, Math.max(0, X[i]/CELL|0)) + cols*Math.min(rows-1, Math.max(0, Y[i]/CELL|0));
+    next[i] = head[c]; head[c] = i;
+  }
+  const nb = [[1,0],[-1,1],[0,1],[1,1]];
+  for (let cy2 = 0; cy2 < rows; cy2++) for (let cx2 = 0; cx2 < cols; cx2++) {
+    for (let i = head[cx2 + cols*cy2]; i !== -1; i = next[i]) {
+      for (let j = next[i]; j !== -1; j = next[j]) collide(i, j);
+      for (const [ox, oy] of nb) {
+        const ex = cx2+ox, ey = cy2+oy; if (ex < 0 || ex >= cols || ey >= rows) continue;
+        for (let j = head[ex + cols*ey]; j !== -1; j = next[j]) collide(i, j);
+      }
+    }
+  }
+  // Bewegung der Membran: geglättete Kraft gegen Reibung (und Gegendruck)
+  const a = Math.min(1, dt / TAU);
+  if (ui.mode === 'modell') {
+    fm += (J/dt - fm) * a;
+    vm = (fm - PRESS[ui.press].k * (xm - xm0)) / 150;
+    xm += vm*dt;
+    if (xm < 70) { xm = 70; vm = 0; } else if (xm > W - 70) { xm = W - 70; vm = 0; }
+  } else if (ring) {
+    fr += (J/dt - fr) * a;
+    vr = fr / 4000;
+    rc += vr*dt;
+    if (ui.wall && rc > RWALL - TH) { rc = RWALL - TH; vr = Math.min(0, vr); }
+    if (rc < 40) { rc = 40; vr = 0; }
+    if (!ui.wall && rc > RBURST) { burst = true; vr = 0; }
+  }
+  // Übertritte der Wasserteilchen zählen
+  for (let i = 0; i < N; i++) {
+    const sd = burst ? S[i] : side(i);
+    if (sd !== S[i]) {
+      if (K[i] === 0) { if (sd === 0) xa++; else xb++; if (flashes.length < 120) flashes.push({x: X[i], y: Y[i], a: 1}); }
+      S[i] = sd;
+    }
+  }
+  t += dt;
+}
+
+function conc(){
+  let a = 0, b = 0;
+  for (let i = 0; i < N; i++) if (K[i]) { if (S[i]) b++; else a++; }
+  let Aa, Ab;
+  // Fläche, die gelösten Teilchen zur Verfügung steht
+  if (ui.mode === 'modell') { const h = H - 2*RS; Aa = (xm - TH/2 - 2*RS) * h; Ab = (W - xm - TH/2 - 2*RS) * h; }
+  else if (burst) { Aa = 1e9; Ab = (W - 2*RI) * (H - 2*RI); }
+  else { Aa = Math.PI*(rc - TH/2 - RI)**2; Ab = (W - 2*RI) * (H - 2*RI) - Math.PI*(rc + TH/2 + RI)**2; }
+  return [a / Aa * 1e4, b / Ab * 1e4];
+}
+const volPct = () => ui.mode === 'modell' ? 100 * xm / xm0 : 100 * rc*rc / (R0*R0);
+const fmt = (v, d) => v.toFixed(d).replace('.', ',');
+
+function stats(){
+  const [ca, cb] = conc(), mx = Math.max(ca, cb, 1);
+  $('#n-a').textContent = burst ? '–' : fmt(ca, 1); $('#n-b').textContent = fmt(cb, 1);
+  $('#f-a').style.width = (100*ca/mx) + '%'; $('#f-b').style.width = (100*cb/mx) + '%';
+  $('#x-a').textContent = xa; $('#x-b').textContent = xb;
+  $('#vol').textContent = burst ? 'geplatzt' : Math.round(volPct()) + ' %';
+  $('#t').textContent = Math.round(t) + ' s';
+}
+
+function sizeCanvas(){
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 600, h = w * H / W;
+  cv.style.height = h + 'px'; cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  const cw = chart.clientWidth || 300; chart.width = Math.round(cw*dpr); chart.height = Math.round(120*dpr);
+}
+new ResizeObserver(() => { sizeCanvas(); draw(); drawChart(); }).observe(cv);
+
+function dots(kind, col){
+  g.fillStyle = col; g.beginPath();
+  for (let i = 0; i < N; i++) if (K[i] === kind) { g.moveTo(X[i]+R[i], Y[i]); g.arc(X[i], Y[i], R[i], 0, 6.2832); }
+  g.fill();
+}
+
+function draw(){
+  const s = cv.width / W;
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = pal.water; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(s, 0, 0, s, 0, 0);
+  const showW = ui.mode === 'modell' ? ui.mWater : ui.zWater, flash = ui.mode === 'modell' ? ui.mFlash : ui.zFlash;
+  if (showW) dots(0, pal.mol);
+  if (ui.mode === 'modell') {
+    g.strokeStyle = pal.mute; g.lineWidth = 1.2; g.setLineDash([5, 5]);
+    g.beginPath(); g.moveTo(xm0, 0); g.lineTo(xm0, H); g.stroke(); g.setLineDash([]);
+    dots(1, pal.dye);
+    g.fillStyle = pal.wall;
+    for (let y = 0; y < H; y += M_STEP) g.fillRect(xm - TH/2, y, TH, Math.min(H, y + M_STEP - M_GAP) - y);
+  } else {
+    if (ui.wall) { g.strokeStyle = pal.cwall; g.lineWidth = 9; g.globalAlpha = .75; g.beginPath(); g.arc(cx, cy, RWALL + 4, 0, 6.2832); g.stroke(); g.globalAlpha = 1; }
+    g.strokeStyle = pal.mute; g.lineWidth = 1.2; g.setLineDash([5, 5]);
+    g.beginPath(); g.arc(cx, cy, R0, 0, 6.2832); g.stroke(); g.setLineDash([]);
+    dots(4, pal.dye); dots(2, pal.na); dots(3, pal.cl);
+    const np = Math.max(12, Math.round(6.2832*rc / C_STEP)), da = 6.2832/np, gapA = C_GAP / rc;
+    g.strokeStyle = pal.wall; g.lineWidth = TH; g.lineCap = 'butt';
+    if (burst) {                                   // zerrissene Membranstücke
+      g.globalAlpha = .55;
+      for (let k = 0; k < np; k += 3) { const rr = rc + 6*((k*7) % 3) - 6; g.beginPath(); g.arc(cx, cy, rr, k*da, k*da + 1.6*da); g.stroke(); }
+      g.globalAlpha = 1;
+    } else for (let k = 0; k < np; k++) {
+      const mid = (k + .5)*da;                     // Pore liegt in der Mitte jedes Abschnitts
+      g.beginPath(); g.arc(cx, cy, rc, k*da, mid - gapA/2); g.stroke();
+      g.beginPath(); g.arc(cx, cy, rc, mid + gapA/2, (k+1)*da); g.stroke();
+    }
+  }
+  if (flash) {
+    g.strokeStyle = pal.track; g.lineWidth = 2;
+    for (const f of flashes) { g.globalAlpha = Math.max(0, f.a); g.beginPath(); g.arc(f.x, f.y, 5, 0, 6.2832); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  if (burst) {
+    g.font = '600 20px "Schibsted Grotesk", system-ui, sans-serif'; g.textAlign = 'center';
+    const tw = g.measureText('Die Zelle ist geplatzt.').width + 28;
+    g.fillStyle = pal.water; g.globalAlpha = .9; g.fillRect(W/2 - tw/2, H - 44, tw, 32); g.globalAlpha = 1;
+    g.fillStyle = pal.ink; g.fillText('Die Zelle ist geplatzt.', W/2, H - 21); g.textAlign = 'start';
+  }
+  g.setTransform(1,0,0,1,0,0);
+  g.strokeStyle = pal.wall; g.lineWidth = 3; g.strokeRect(1.5, 1.5, cv.width-3, cv.height-3);
+}
+
+function drawChart(){
+  const dpr = window.devicePixelRatio || 1, w = chart.width, h = chart.height;
+  cg.setTransform(1,0,0,1,0,0); cg.clearRect(0, 0, w, h); cg.setTransform(dpr,0,0,dpr,0,0);
+  const cw = w/dpr, chh = h/dpr, top = 8, bot = chh - 18, lft = 38, rgt = cw - 8, span = Math.max(60, Math.ceil(t/30)*30);
+  const lo = 40, hi = 200;
+  const y = p => bot - (bot-top) * (Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo), x = tt => lft + (rgt-lft) * tt / span;
+  cg.font = '12px "Schibsted Grotesk", system-ui, sans-serif'; cg.fillStyle = pal.mute; cg.strokeStyle = pal.line; cg.lineWidth = 1;
+  cg.beginPath(); cg.moveTo(lft, top); cg.lineTo(lft, bot); cg.lineTo(rgt, bot); cg.stroke();
+  cg.fillText('200 %', 0, top + 4); cg.fillText('40 %', 8, bot + 4);
+  cg.setLineDash([4, 4]); cg.beginPath(); cg.moveTo(lft, y(100)); cg.lineTo(rgt, y(100)); cg.stroke(); cg.setLineDash([]);
+  cg.fillText('100 %', 2, y(100) + 4);
+  cg.fillText((ui.mode === 'modell' ? 'Volumen links' : 'Volumen der Zelle') + ' · ' + span + ' s', lft, chh - 3);
+  if (hist.length > 1) {
+    cg.strokeStyle = pal.dye; cg.lineWidth = 2.4; cg.beginPath();
+    hist.forEach((p, i) => i ? cg.lineTo(x(p[0]), y(p[1])) : cg.moveTo(x(p[0]), y(p[1]))); cg.stroke();
+  }
+}
+
+let last = performance.now();
+function loop(now){
+  const real = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+  if (ui.run && real > 0) {
+    const vmax = 3 * Math.sqrt(2 * KT);
+    let sim = real * (ui.slow ? .2 : 1), sub = Math.ceil(sim * vmax / 1.2);
+    if (sub > 24) { sim *= 24 / sub; sub = 24; }
+    sub = Math.max(1, sub);
+    for (let k = 0; k < sub; k++) step(sim / sub);
+    for (const f of flashes) f.a -= real * 2.2; flashes = flashes.filter(f => f.a > 0);
+    if (t - histT >= .25) { hist.push([t, burst ? (hist.length ? hist[hist.length-1][1] : 100) : volPct()]); histT = t; if (hist.length > 2400) hist.shift(); }
+  }
+  draw(); stats(); drawChart();
+  requestAnimationFrame(loop);
+}
+
+// Bedienung
+const LEADS = {
+  modell: 'Eine selektiv permeable Membran trennt eine Zuckerlösung von Wasser. Die Membran ist beweglich.',
+  zelle: 'Eine Zelle liegt in einer Salzlösung. Ihre Membran ist selektiv permeabel.'
+};
+const HINTS = {
+  modell: 'Zähle, wie viele Wasserteilchen nach links und wie viele nach rechts durch die Membran wechseln. Beobachte, wie sich das Volumen links verändert. Die gestrichelte Linie zeigt die Startlage der Membran.',
+  zelle: 'Vergleiche die Konzentration gelöster Teilchen innen und außen. Gib Salz oder Wasser zu und beobachte das Volumen der Zelle. Die gestrichelte Linie zeigt die Ausgangsgröße.'
+};
+const LEG = {
+  modell: '<span><i style="background:var(--mol)"></i>Wasser</span><span><i style="background:var(--dye)"></i>Zucker</span>',
+  zelle: '<span><i style="background:var(--mol)"></i>Wasser</span><span><i style="background:var(--dye)"></i>gelöste Teilchen der Zelle</span><span><i style="background:var(--na)"></i>Na⁺-Ionen</span><span><i style="background:var(--cl)"></i>Cl⁻-Ionen</span>'
+};
+function setMode(m){
+  ui.mode = m;
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.m === m);
+  $('#c-modell').hidden = m !== 'modell'; $('#c-zelle').hidden = m !== 'zelle';
+  $('#lead').textContent = LEADS[m]; $('#hint').textContent = HINTS[m]; $('#legend').innerHTML = LEG[m];
+  const z = m === 'zelle';
+  $('#c-a-l').textContent = z ? 'innen' : 'links'; $('#c-b-l').textContent = z ? 'außen' : 'rechts';
+  $('#x-a-l').textContent = z ? 'Wasser in die Zelle' : 'Wasser nach links'; $('#x-b-l').textContent = z ? 'Wasser aus der Zelle' : 'Wasser nach rechts';
+  $('#vol-l').textContent = z ? 'Volumen der Zelle' : 'Volumen links';
+  if (location.hash !== '#' + m) history.replaceState(null, '', '#' + m);
+  setup();
+}
+const labels = () => {
+  $('#m-l-v').textContent = ui.sl; $('#m-r-v').textContent = ui.sr; $('#m-p-v').textContent = PRESS[ui.press].n;
+  $('#z-out-v').textContent = ui.out;
+};
+const bind = (id, key, after) => $(id).addEventListener('input', e => { ui[key] = +e.target.value; labels(); if (after) after(); });
+bind('#m-l', 'sl', setup); bind('#m-r', 'sr', setup); bind('#m-p', 'press'); bind('#z-out', 'out', adjustSalt);
+const nudge = d => { const el = $('#z-out'); ui.out = Math.min(360, Math.max(0, ui.out + d)); el.value = ui.out; labels(); adjustSalt(); };
+$('#z-water').addEventListener('click', () => nudge(-80));
+$('#z-salt').addEventListener('click', () => nudge(80));
+const tog = (id, key, after) => $(id).addEventListener('change', e => { ui[key] = e.target.checked; if (after) after(); draw(); });
+tog('#m-water', 'mWater'); tog('#m-flash', 'mFlash'); tog('#z-water-show', 'zWater'); tog('#z-flash', 'zFlash'); tog('#z-wall', 'wall', setup);
+for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => setMode(b.dataset.m));
+$('#play').addEventListener('click', () => { ui.run = !ui.run; $('#play').textContent = ui.run ? 'Pause' : 'Weiter'; });
+$('#reset').addEventListener('click', setup);
+$('#slow').addEventListener('click', () => { ui.slow = !ui.slow; $('#slow').classList.toggle('on', ui.slow); });
+addEventListener('hashchange', () => { const m = location.hash.slice(1); if ((m === 'modell' || m === 'zelle') && m !== ui.mode) setMode(m); });
+
+$('#play').textContent = ui.run ? 'Pause' : 'Weiter';
+labels();
+setMode(location.hash === '#zelle' ? 'zelle' : 'modell');
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
